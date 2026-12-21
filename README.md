@@ -12,12 +12,15 @@ Disabling interaction on the entire hosting view would also disable the SwiftUI 
 
 ## Building and testing
 
-The sample targets iOS 15 and uses only Apple frameworks. With Xcode and an iOS simulator runtime installed, run the same check as GitHub Actions.
+The sample targets iOS 15 and uses only Apple frameworks. With Xcode and an iOS simulator runtime installed, run the same checks as GitHub Actions.
 
 ```sh
+./scripts/test-simulator.sh
 ./scripts/ci.sh
 ```
 
-The script runs Debug tests, builds Release for devices and the simulator, then checks that the installed simulator app stays running for three seconds. It uses the newest available iOS runtime unless you set `SIMULATOR_RUNTIME` to an installed runtime identifier compatible with the iPhone 17 simulator. It removes its simulator and build products on exit.
+The first script checks runtime selection without creating a simulator. The second runs Debug tests, builds Release for devices and the simulator, then checks that the installed simulator app stays running for three seconds. It removes its simulator and build products on exit.
+
+`simctl` selects the newest installed iOS runtime compatible with iPhone 17. To select a specific compatible runtime, set `SIMULATOR_RUNTIME` to its identifier from `xcrun simctl list runtimes`.
 
 CI runs on `xcode-27` for pull requests and pushes to `main`. No signing credentials are required.
