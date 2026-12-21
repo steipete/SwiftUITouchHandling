@@ -1,10 +1,3 @@
-//
-//  SwiftUIView.swift
-//  SwiftUITouchHandling
-//
-//  Created by Peter Steinberger on 26.10.20.
-//
-
 import SwiftUI
 
 struct SwiftUIView: View {
@@ -16,26 +9,24 @@ struct SwiftUIView: View {
         }
     }
 
-    let activeRectBox: CGRectBox
+    let onButtonRectChange: (CGRect?) -> Void
 
     var body: some View {
         GeometryReader { proxy in
-            VStack {
-                Button("SwiftUI Button") {
-                    print("SwiftUI tapped")
-                }
-                .anchorPreference(key: ButtonRectPreferenceKey.self, value: Anchor<CGRect>.Source.bounds) { proxy[$0] }
-                .border(Color.black)
+            Button("SwiftUI Button") {
+                print("SwiftUI tapped")
             }
+            .anchorPreference(key: ButtonRectPreferenceKey.self, value: .bounds) { proxy[$0] }
+            .border(Color.black)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color.red)
         }
-        .onPreferenceChange(ButtonRectPreferenceKey.self) { activeRectBox.rect = $0 }
+        .onPreferenceChange(ButtonRectPreferenceKey.self, perform: onButtonRectChange)
     }
 }
 
 struct SwiftUIView_Previews: PreviewProvider {
     static var previews: some View {
-        SwiftUIView(activeRectBox: .init())
+        SwiftUIView { _ in }
     }
 }

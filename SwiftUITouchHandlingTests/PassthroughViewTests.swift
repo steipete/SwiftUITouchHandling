@@ -4,53 +4,48 @@ import XCTest
 
 @MainActor
 final class PassthroughViewTests: XCTestCase {
-    private let activeRect = CGRect(x: 30, y: 40, width: 80, height: 30)
+    func testSampleRoutesTheCenterToSwiftUIAndTheBackgroundToUIKit() throws {
+        let controller = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap {
+            ($0.delegate as? SceneDelegate)?.window?.rootViewController as? ViewController
+        }.first)
+        let root = try XCTUnwrap(controller.view)
+        root.layoutIfNeeded()
+        let button = try XCTUnwrap(root.subviews.compactMap { $0 as? UIButton }.first)
+        let overlay = try XCTUnwrap(root.subviews.compactMap { $0 as? PassthroughView }.first)
+        let hostedView = try XCTUnwrap(overlay.subviews.first)
+        let corner = overlay.convert(CGPoint(x: 5, y: 5), to: root)
 
-    private func makeHierarchy() -> (UIView, UIButton, PassthroughView, UIButton, CGRectBox) {
+        let hit = try XCTUnwrap(root.hitTest(overlay.center, with: nil))
+        XCTAssertTrue(hit.isDescendant(of: hostedView))
+        XCTAssertTrue(root.hitTest(corner, with: nil) === button)
+    }
+
+    func testHitTestingFollowsTheActiveRectFromFirstLayoutThroughRemoval() {
         let root = UIView(frame: CGRect(x: 0, y: 0, width: 400, height: 400))
         let underlyingButton = UIButton(frame: root.bounds)
         root.addSubview(underlyingButton)
 
-        let box = CGRectBox()
-        let overlay = PassthroughView(activeRectBox: box)
-        overlay.frame = CGRect(x: 100, y: 100, width: 150, height: 150)
-        let overlayButton = UIButton(frame: activeRect)
+        let overlay = PassthroughView(frame: CGRect(x: 100, y: 100, width: 150, height: 150))
+        let overlayButton = UIButton(frame: CGRect(x: 30, y: 40, width: 80, height: 30))
         overlay.addSubview(overlayButton)
         root.addSubview(overlay)
-        return (root, underlyingButton, overlay, overlayButton, box)
-    }
 
-    func testTouchesPassThroughBeforeSwiftUILayoutReportsAnActiveRect() {
-        let (root, underlyingButton, overlay, _, _) = makeHierarchy()
-        let point = overlay.convert(CGPoint(x: activeRect.midX, y: activeRect.midY), to: root)
+        let center = overlay.convert(overlayButton.center, to: root)
+        XCTAssertTrue(root.hitTest(center, with: nil) === underlyingButton)
 
-        XCTAssertTrue(root.hitTest(point, with: nil) === underlyingButton)
-    }
-
-    func testOnlyTheActiveRectInterceptsTouches() {
-        let (root, underlyingButton, overlay, overlayButton, box) = makeHierarchy()
-        box.rect = activeRect
-        let activePoint = overlay.convert(CGPoint(x: activeRect.midX, y: activeRect.midY), to: root)
-        let backgroundPoint = overlay.convert(CGPoint(x: 10, y: 10), to: root)
-
-        XCTAssertTrue(root.hitTest(activePoint, with: nil) === overlayButton)
-        XCTAssertTrue(root.hitTest(backgroundPoint, with: nil) === underlyingButton)
+        overlay.activeRect = overlayButton.frame
+        let background = overlay.convert(CGPoint(x: 10, y: 10), to: root)
+        XCTAssertTrue(root.hitTest(center, with: nil) === overlayButton)
+        XCTAssertTrue(root.hitTest(background, with: nil) === underlyingButton)
         XCTAssertTrue(root.hitTest(CGPoint(x: 20, y: 20), with: nil) === underlyingButton)
-    }
 
-    func testHitTestingTracksLayoutChangesAndRemoval() {
-        let (root, underlyingButton, overlay, overlayButton, box) = makeHierarchy()
-        box.rect = activeRect
-        let oldPoint = overlay.convert(CGPoint(x: activeRect.midX, y: activeRect.midY), to: root)
-        let movedRect = activeRect.offsetBy(dx: 0, dy: 60)
-        overlayButton.frame = movedRect
-        box.rect = movedRect
-        let newPoint = overlay.convert(CGPoint(x: movedRect.midX, y: movedRect.midY), to: root)
+        overlayButton.frame.origin.y += 60
+        overlay.activeRect = overlayButton.frame
+        let movedCenter = overlay.convert(overlayButton.center, to: root)
+        XCTAssertTrue(root.hitTest(center, with: nil) === underlyingButton)
+        XCTAssertTrue(root.hitTest(movedCenter, with: nil) === overlayButton)
 
-        XCTAssertTrue(root.hitTest(oldPoint, with: nil) === underlyingButton)
-        XCTAssertTrue(root.hitTest(newPoint, with: nil) === overlayButton)
-
-        box.rect = nil
-        XCTAssertTrue(root.hitTest(newPoint, with: nil) === underlyingButton)
+        overlay.activeRect = nil
+        XCTAssertTrue(root.hitTest(movedCenter, with: nil) === underlyingButton)
     }
 }
